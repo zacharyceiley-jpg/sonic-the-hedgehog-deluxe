@@ -227,6 +227,11 @@ function chooseAnimation(mode){
  const names=Object.keys(actions);let chosen=null;
  const wanted=mode==='jump'?['jump','air','fall']:mode==='run'?['run','dash','walk']:['idle','wait','stand'];
  for(const term of wanted){chosen=names.find(n=>n.includes(term));if(chosen)break;}
+ // If no idle clip exists, stop the running clip instead of replaying the first clip.
+ if(!chosen&&mode==='idle'){
+  if(activeAction){activeAction.fadeOut(.08);activeAction.stop();activeAction=null;}
+  return;
+ }
  if(!chosen)chosen=names[0];
  const next=actions[chosen];if(!next||activeAction===next)return;
  next.reset().fadeIn(.12).play();if(activeAction)activeAction.fadeOut(.12);activeAction=next;
