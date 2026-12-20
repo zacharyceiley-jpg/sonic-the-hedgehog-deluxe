@@ -248,7 +248,6 @@ function renderModel(now){
    spin+=dt*13;
    sonicModel.rotation.z=Math.sin(spin)*0.12;
    sonicModel.rotation.x=spin;
-   sonicModel.scale.setScalar(1);
   }else{
    spin=0;sonicModel.rotation.set(0,0,0);
    chooseAnimation(Math.abs(p.vx)>.7?'run':'idle');
