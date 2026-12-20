@@ -22,7 +22,7 @@ small{color:#dceaff}
 </head>
 <body><main>
 <h1>SONIC-STYLE PLATFORMER</h1>
-<div id="info"><span id="stage">Stage 1 / 9</span><span id="rings">Rings: 0</span><span id="message">Reach the goal!</span></div>
+<div id="info"><span id="stage">Stage 1 / 9</span><span id="rings">Rings: 0</span><span id="lives">Lives: 3</span><span id="message">Reach the goal!</span></div>
 <div class="gameview"><canvas id="c" width="800" height="420" aria-label="Sonic platform game"></canvas><canvas id="modelCanvas" width="800" height="420" aria-label="3D Sonic character"></canvas></div>
 <div id="controls">
   <button onclick="restart()">Restart stage</button>
@@ -34,10 +34,19 @@ small{color:#dceaff}
   <p><small>Move: A / D or ← / → &nbsp; Jump: W / ↑ / SPACE</small></p>
 </div>
 </main>
+<script src="levels/green-hill-1.js"></script>
+<script src="levels/green-hill-2.js"></script>
+<script src="levels/green-hill-3.js"></script>
+<script src="levels/chemical-plant-1.js"></script>
+<script src="levels/chemical-plant-2.js"></script>
+<script src="levels/chemical-plant-3.js"></script>
+<script src="levels/lost-valley-1.js"></script>
+<script src="levels/lost-valley-2.js"></script>
+<script src="levels/lost-valley-3.js"></script>
 <script>
 const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
 const W=800,H=420,ground=350;
-let stage=1,player,rings,platforms,goal,camera=0,won=false;window.player=null;
+let stage=1,player,rings,platforms,goal,camera=0,won=false,lives=3,springs=[],enemies=[],levelData=null;window.player=null;
 const keys={};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowleft','arrowright'].includes(k))e.preventDefault();if(k==='r')restart()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
