@@ -155,85 +155,109 @@ camera3d.position.set(0,0,500);camera3d.lookAt(0,0,0);
 scene.add(new THREE.HemisphereLight(0xffffff,0x54709a,2.1));
 const keyLight=new THREE.DirectionalLight(0xffffff,2.4);keyLight.position.set(-100,180,250);scene.add(keyLight);
 const sonicRoot=new THREE.Group();scene.add(sonicRoot);
-let sonicModel=null,mixer=null,actions={},activeAction=null,modelReady=false,modelError='';
+let sonicModel=null,mixer=null,actions={},activeAction=null,modelReady=false;
 const zipUrl='https://raw.githubusercontent.com/zacharyceiley-jpg/sonic-the-hedgehog-deluxe/main/animations-classic-sonic-sonic-runners%202/source/chr_classicsonic.zip';
+const textureBase='https://raw.githubusercontent.com/zacharyceiley-jpg/sonic-the-hedgehog-deluxe/main/animations-classic-sonic-sonic-runners%202/textures/';
 async function loadSonicModel(){
  try{
   const response=await fetch(zipUrl);
-  if(!response.ok)throw new Error('Could not download the Sonic model archive ('+response.status+')');
+  if(!response.ok)throw new Error('Could not download Sonic model archive ('+response.status+')');
   const zip=await JSZip.loadAsync(await response.arrayBuffer());
-  const folder='chr_classicsonic/';
-  const fbxFile=zip.file(folder+'chr_classicsonic.fbx');
-  if(!fbxFile)throw new Error('The FBX model was not found in the archive');
-  const textureNames=['chr_classicsonic_body_dif.png','chr_classicsonic_eye_dif.png','chr_classicsonic_mouth_dif.png','chr_cmn_metal_e1.png'];
-  const textureUrls=new Map();
-  for(const name of textureNames){
-   const file=zip.file(folder+name);
-   if(file){const blob=await file.async('blob');textureUrls.set(name,URL.createObjectURL(blob));}
-  }
+  const fbxFile=zip.file('chr_classicsonic/chr_classicsonic.fbx');
+  if(!fbxFile)throw new Error('FBX model missing from archive');
+  const textureUrls=new Map([
+   ['chr_classicsonic_body_dif.png',textureBase+'chr_classicsonic_body_dif.png'],
+   ['chr_classicsonic_eye_dif.png',textureBase+'chr_classicsonic_eye_dif.png'],
+   ['chr_classicsonic_mouth_dif.png',textureBase+'chr_classicsonic_mouth_dif.png']
+  ]);
   const manager=new THREE.LoadingManager();
   manager.setURLModifier(url=>{
-   const clean=decodeURIComponent(url.split('/').pop().split('?')[0]);
+   const clean=decodeURIComponent(url.split('/').pop().split('?')[0]).replace(/^.*\\\\/,'');
    return textureUrls.get(clean)||url;
   });
   const loader=new FBXLoader(manager);
   const data=await fbxFile.async('arraybuffer');
   sonicModel=loader.parse(data,'');
+  // Explicitly load the repository's texture files as a fallback if FBX paths are not portable.
+  const textureLoader=new THREE.TextureLoader();
+  const loadTexture=name=>new Promise(resolve=>textureLoader.load(textureUrls.get(name),t=>{t.colorSpace=THREE.SRGBColorSpace;resolve(t);},undefined,()=>resolve(null)));
+  const [bodyMap,eyeMap,mouthMap]=await Promise.all([
+   loadTexture('chr_classicsonic_body_dif.png'),
+   loadTexture('chr_classicsonic_eye_dif.png'),
+   loadTexture('chr_classicsonic_mouth_dif.png')
+  ]);
   sonicModel.traverse(obj=>{
-   if(obj.isMesh){
-    obj.frustumCulled=false;
-    if(obj.material){const mats=Array.isArray(obj.material)?obj.material:[obj.material];for(const m of mats){m.side=THREE.DoubleSide;if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;m.needsUpdate=true;}}
+   if(!obj.isMesh)return;
+   obj.frustumCulled=false;
+   const mats=Array.isArray(obj.material)?obj.material:[obj.material];
+   for(const mat of mats){
+    if(!mat)continue;
+    const n=((mat.name||'')+' '+(obj.name||'')).toLowerCase();
+    if(n.includes('eye')&&eyeMap)mat.map=eyeMap;
+    else if(n.includes('mouth')&&mouthMap)mat.map=mouthMap;
+    else if(bodyMap)mat.map=bodyMap;
+    mat.side=THREE.DoubleSide;
+    if(mat.map)mat.map.colorSpace=THREE.SRGBColorSpace;
+    mat.needsUpdate=true;
    }
   });
   const bounds=new THREE.Box3().setFromObject(sonicModel);
   const size=bounds.getSize(new THREE.Vector3());
   const center=bounds.getCenter(new THREE.Vector3());
-  const desiredHeight=58;
-  const scale=desiredHeight/Math.max(size.y,0.001);
+  const scale=58/Math.max(size.y,0.001);
   sonicModel.scale.setScalar(scale);
   sonicModel.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+  // Turn the character into a side-on platform-game profile.
+  sonicRoot.rotation.y=Math.PI/2;
   sonicRoot.add(sonicModel);
   if(sonicModel.animations&&sonicModel.animations.length){
    mixer=new THREE.AnimationMixer(sonicModel);
-   sonicModel.animations.forEach((clip,i)=>{
-    const name=(clip.name||('animation'+i)).toLowerCase();
-    actions[name]=mixer.clipAction(clip);
-   });
+   sonicModel.animations.forEach((clip,i)=>{actions[(clip.name||('animation'+i)).toLowerCase()]=mixer.clipAction(clip);});
    chooseAnimation('idle');
   }
   modelReady=true;
-  document.getElementById('message').textContent='Classic Sonic 3D model loaded!';
+  document.getElementById('message').textContent='Classic Sonic model loaded';
  }catch(err){
   console.error('Sonic model load failed:',err);
-  modelError=err.message||String(err);
   document.getElementById('message').textContent='3D model unavailable — check connection';
  }
 }
 function chooseAnimation(mode){
  if(!mixer)return;
- const names=Object.keys(actions);
- let chosen=null;
+ const names=Object.keys(actions);let chosen=null;
  const wanted=mode==='jump'?['jump','air','fall']:mode==='run'?['run','dash','walk']:['idle','wait','stand'];
  for(const term of wanted){chosen=names.find(n=>n.includes(term));if(chosen)break;}
  if(!chosen)chosen=names[0];
  const next=actions[chosen];if(!next||activeAction===next)return;
- next.reset().fadeIn(.16).play();if(activeAction)activeAction.fadeOut(.16);activeAction=next;
+ next.reset().fadeIn(.12).play();if(activeAction)activeAction.fadeOut(.12);activeAction=next;
 }
-function renderModel(){
+let previous=performance.now(),spin=0;
+function renderModel(now){
  requestAnimationFrame(renderModel);
+ const dt=Math.min((now-previous)/1000,.05);previous=now;
  const p=window.player;
  if(modelReady&&p){
   sonicRoot.visible=true;
-  const height=58;
   sonicRoot.position.set(p.x+p.w/2-camera,420-p.y-p.h,0);
-  sonicRoot.scale.setScalar(1);
-  if(Math.abs(p.vx)>.15)sonicRoot.rotation.y=p.vx<0?Math.PI:0;
-  chooseAnimation(!p.on?'jump':Math.abs(p.vx)>.7?'run':'idle');
-  if(mixer)mixer.update(1/60);
+  // The model faces sideways; mirror its heading when the player changes direction.
+  sonicRoot.rotation.y=p.vx<-.15?-Math.PI/2:p.vx>.15?Math.PI/2:Math.PI/2;
+  const airborne=!p.on;
+  if(airborne){
+   chooseAnimation('jump');
+   // Curl/spin into a compact ball-like roll while airborne.
+   spin+=dt*13;
+   sonicModel.rotation.z=Math.sin(spin)*0.12;
+   sonicModel.rotation.x=spin;
+   sonicModel.scale.setScalar(1);
+  }else{
+   spin=0;sonicModel.rotation.set(0,0,0);
+   chooseAnimation(Math.abs(p.vx)>.7?'run':'idle');
+  }
+  if(mixer)mixer.update(dt);
  }else sonicRoot.visible=false;
  renderer.render(scene,camera3d);
 }
-window.addEventListener('resize',()=>{renderer.setSize(800,420,false)});
-loadSonicModel();renderModel();
+window.addEventListener('resize',()=>renderer.setSize(800,420,false));
+loadSonicModel();renderModel(performance.now());
 </script>
 </body></html>
