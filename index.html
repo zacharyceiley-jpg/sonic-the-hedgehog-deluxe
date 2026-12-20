@@ -76,7 +76,7 @@ function update(){
     p.y=b.y-p.h;p.vy=0;p.on=true;
    }
   }
-  for(const r of rings)if(!r.taken&&Math.hypot(p.x+14-r.x,p.y+18-r.y)<25)r.taken=true;for(const s of springs){if(p.vy>=0&&p.x+p.w>s.x&&p.x<s.x+s.w&&p.y+p.h>=s.y&&p.y+p.h-p.vy<=s.y+8){p.y=s.y-p.h;p.vy=-16;p.on=false;}}for(const e of enemies){if(!e.alive)continue;e.x+=e.dir*.7;if(Math.abs(e.x-e.home)>42)e.dir*=-1;if(p.x+p.w>e.x&&p.x<e.x+e.w&&p.y+p.h>e.y&&p.y<e.y+e.h){if(p.vy>1&&p.y+p.h-p.vy<=e.y+8){e.alive=false;p.vy=-7;}else{lives--;document.getElementById('lives').textContent='Lives: '+lives;if(lives<=0){lives=3;document.getElementById('message').textContent='Out of lives — restarting';}p.x=Math.max(35,p.x-55);p.y=ground-p.h;p.vx=0;p.vy=-5;}}}
+  for(const r of rings)if(!r.taken&&Math.hypot(p.x+14-r.x,p.y+18-r.y)<25)r.taken=true;for(const s of springs){if(p.vy>=0&&p.x+p.w>s.x&&p.x<s.x+s.w&&p.y+p.h>=s.y&&p.y+p.h<=s.y+25){p.y=s.y-p.h;p.vy=-16;p.on=false;}}for(const e of enemies){if(!e.alive)continue;e.x+=e.dir*.7;if(Math.abs(e.x-e.home)>42)e.dir*=-1;if(p.x+p.w>e.x&&p.x<e.x+e.w&&p.y+p.h>e.y&&p.y<e.y+e.h){if(p.vy>1&&p.y+p.h-p.vy<=e.y+8){e.alive=false;p.vy=-7;}else{lives--;document.getElementById('lives').textContent='Lives: '+lives;if(lives<=0){lives=3;document.getElementById('message').textContent='Out of lives — restarting';}p.x=Math.max(35,p.x-55);p.y=ground-p.h;p.vx=0;p.vy=-5;}}}
   if(p.y>H+80){lives--;if(lives<=0){lives=3;document.getElementById('message').textContent='Out of lives — restarting';}document.getElementById('lives').textContent='Lives: '+lives;loadStage();return}
   if(p.x>=goal.x){won=true;document.getElementById('message').textContent=stage===9?'You beat all 9 stages!':'Stage complete!'}
   camera=Math.max(0,Math.min(goal.x-W+100,p.x-240));
