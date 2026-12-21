@@ -190,15 +190,23 @@ async function loadSonicModel(){
   ]);
   const manager=new THREE.LoadingManager();
   manager.setURLModifier(url=>{
-   const clean=decodeURIComponent(url.split('/').pop().split('?')[0]).replace(/^.*\\\\/,'');
+   // FBX files can store Windows-style relative texture paths.
+   const clean=decodeURIComponent(url.split(/[\\\\/]/).pop().split('?')[0]);
    return textureUrls.get(clean)||url;
   });
+  manager.onError=url=>console.warn('Sonic texture could not be loaded:',url);
   const loader=new FBXLoader(manager);
   const data=await fbxFile.async('arraybuffer');
   sonicModel=loader.parse(data,'');
-  // Explicitly load the repository's texture files as a fallback if FBX paths are not portable.
+  // Load the repository maps directly as a fallback for non-portable FBX paths.
   const textureLoader=new THREE.TextureLoader();
-  const loadTexture=name=>new Promise(resolve=>textureLoader.load(textureUrls.get(name),t=>{t.colorSpace=THREE.SRGBColorSpace;resolve(t);},undefined,()=>resolve(null)));
+  textureLoader.setCrossOrigin('anonymous');
+  const loadTexture=name=>new Promise(resolve=>textureLoader.load(
+   textureUrls.get(name),
+   texture=>{texture.colorSpace=THREE.SRGBColorSpace;texture.needsUpdate=true;resolve(texture);},
+   undefined,
+   error=>{console.warn('Sonic texture failed:',name,error);resolve(null);}
+  ));
   const [bodyMap,eyeMap,mouthMap]=await Promise.all([
    loadTexture('chr_classicsonic_body_dif.png'),
    loadTexture('chr_classicsonic_eye_dif.png'),
@@ -210,10 +218,10 @@ async function loadSonicModel(){
    const mats=Array.isArray(obj.material)?obj.material:[obj.material];
    for(const mat of mats){
     if(!mat)continue;
-    const n=((mat.name||'')+' '+(obj.name||'')).toLowerCase();
-    if(n.includes('eye')&&eyeMap)mat.map=eyeMap;
-    else if(n.includes('mouth')&&mouthMap)mat.map=mouthMap;
-    else if(bodyMap)mat.map=bodyMap;
+    const sourceName=((mat.name||'')+' '+(obj.name||'')+' '+(mat.map?.name||'')).toLowerCase();
+    if(sourceName.includes('eye')&&eyeMap)mat.map=eyeMap;
+    else if(sourceName.includes('mouth')&&mouthMap)mat.map=mouthMap;
+    else if(!mat.map&&bodyMap)mat.map=bodyMap;
     mat.side=THREE.DoubleSide;
     if(mat.map)mat.map.colorSpace=THREE.SRGBColorSpace;
     mat.needsUpdate=true;
