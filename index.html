@@ -18,9 +18,22 @@ button{padding:10px 16px;border:0;border-radius:8px;background:#ffe45e;color:#17
 #touch .side{display:flex;gap:8px}#touch button{min-width:58px;min-height:48px;font-size:18px}
 small{color:#dceaff}
 @media(max-width:520px){main{margin:6px auto;padding:0 5px}h1{font-size:22px}#info{font-size:13px}#controls{padding:8px}}
+
+#titleScreen{position:fixed;inset:0;z-index:50;display:grid;place-items:center;overflow:hidden;background:linear-gradient(180deg,#1688d0 0%,#5bd1ee 52%,#f8d77a 100%);color:white}
+#titleScreen:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 80%,rgba(255,236,150,.8),transparent 48%),linear-gradient(0deg,rgba(15,65,75,.55),transparent 55%)}
+#titleBackdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.9}
+#titleEnvironment{position:absolute;inset:auto 0 0;width:100%;height:58%;object-fit:contain;object-position:center bottom;pointer-events:none}
+#titleSonic{position:absolute;right:9%;bottom:5%;height:min(78vh,650px);max-width:48vw;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 18px 18px rgba(0,0,0,.28))}
+.titleContent{position:relative;z-index:2;width:min(760px,90vw);margin-right:auto;margin-left:7%;text-align:left;text-shadow:0 4px 14px rgba(0,35,80,.4)}
+.titleLogo{font-size:clamp(42px,8vw,92px);font-weight:1000;line-height:.9;letter-spacing:-4px;color:#fff;text-transform:uppercase;-webkit-text-stroke:2px #07549c;text-shadow:0 5px 0 #073e7a,0 10px 0 rgba(0,0,0,.15)}
+.titleSubtitle{font-size:clamp(15px,2vw,22px);font-weight:800;letter-spacing:5px;margin:18px 0 28px;color:#fff5b7}
+#playGame{font-size:22px;padding:16px 42px;border:3px solid white;border-radius:999px;background:linear-gradient(#ffe978,#ff9e25);color:#143d70;box-shadow:0 7px 0 #a64d1c,0 12px 25px #003b5c66;transition:transform .15s}
+#playGame:hover{transform:translateY(-3px)}
+.titleHint{margin-top:22px;font-size:13px;letter-spacing:1px;color:#fff}
+@media(max-width:650px){.titleContent{margin:0;text-align:center;align-self:start;padding-top:10vh}.titleLogo{letter-spacing:-2px}#titleSonic{right:-3%;height:48vh;max-width:65vw;bottom:0}#titleEnvironment{height:42%}}
 </style>
 </head>
-<body><main>
+<body><div id="titleScreen"><img id="titleBackdrop" src="assets/title-background.png" alt="Title screen backdrop"><img id="titleEnvironment" src="assets/title-environment.png" alt="Green Hill title scene"><img id="titleSonic" src="assets/title-sonic.png" alt="Sonic character render"><div class="titleContent"><div class="titleLogo">SONIC<br>DELUXE</div><div class="titleSubtitle">A NEW ADVENTURE</div><button id="playGame" type="button">PLAY</button><div class="titleHint">PRESS PLAY TO BEGIN</div></div></div><main>
 <h1>SONIC-STYLE PLATFORMER</h1>
 <div id="info"><span id="stage">Stage 1 / 9</span><span id="rings">Rings: 0</span><span id="lives">Lives: 3</span><span id="message">Reach the goal!</span></div>
 <div class="gameview"><canvas id="c" width="800" height="420" aria-label="Sonic platform game"></canvas><canvas id="modelCanvas" width="800" height="420" aria-label="3D Sonic character"></canvas></div>
@@ -46,7 +59,7 @@ small{color:#dceaff}
 <script>
 const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
 const W=800,H=420,ground=350;
-let stage=1,player,rings,platforms,goal,camera=0,won=false,lives=3,springs=[],enemies=[],walls=[],hazards=[],levelData=null,checkpoints=[],activeCheckpoint=35,switches=[],gates=[],boss=null;window.player=null;
+let started=false,stage=1,player,rings,platforms,goal,camera=0,won=false,lives=3,springs=[],enemies=[],walls=[],hazards=[],levelData=null,checkpoints=[],activeCheckpoint=35,switches=[],gates=[],boss=null;window.player=null;
 const keys={};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowleft','arrowright'].includes(k))e.preventDefault();if(k==='r')restart()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
