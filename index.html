@@ -59,7 +59,7 @@ small{color:#dceaff}
 <script>
 const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
 const W=800,H=420,ground=350;
-let started=false,stage=1,player,rings,platforms,goal,camera=0,won=false,lives=3,springs=[],enemies=[],walls=[],hazards=[],levelData=null,checkpoints=[],activeCheckpoint=35,switches=[],gates=[],boss=null;window.player=null;
+let started=false,stage=1,player,rings,platforms,goal,camera=0,won=false,lives=3,springs=[],enemies=[],walls=[],hazards=[],rails=[],levelData=null,checkpoints=[],activeCheckpoint=35,switches=[],gates=[],boss=null;window.player=null;
 const keys={};
 document.getElementById('playGame').addEventListener('click',()=>{started=true;document.getElementById('titleScreen').style.display='none';keys.a=keys.d=keys.arrowleft=keys.arrowright=keys.w=keys.arrowup=keys[' ']=false;});
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowleft','arrowright'].includes(k))e.preventDefault();if(k==='r')restart()});
@@ -71,7 +71,7 @@ document.querySelectorAll('[data-key]').forEach(btn=>{
  btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);
  btn.addEventListener('pointerleave',up);btn.addEventListener('pointercancel',up);
 });
-function loadStage(){levelData=window.SONIC_LEVELS[stage];player={x:35,y:ground-36,vx:0,vy:0,w:28,h:36,on:false};window.player=player;camera=0;won=false;activeCheckpoint=35;platforms=levelData.platforms.map(([x,y,w])=>({x,y,w,h:14}));rings=levelData.rings.map(([x,y])=>({x,y,taken:false}));springs=levelData.springs.map(([x,y])=>({x,y,w:30,h:20}));walls=(levelData.walls||[]).map(([x,y,w,h])=>({x,y,w,h,alive:true}));hazards=(levelData.hazards||[]).map(([x,y,w,h])=>({x,y,w,h}));enemies=levelData.enemies.map(([x,y])=>({x,y,w:28,h:28,alive:true,dir:1,home:x}));checkpoints=(levelData.checkpoints||[]).map(([x,y])=>({x,y,active:false}));switches=(levelData.switches||[]).map(v=>({...v,active:false}));gates=(levelData.gates||[]).map(([x,y,w,h])=>({x,y,w,h,open:false}));boss=levelData.boss?{...levelData.boss,hp:levelData.boss.hp||3,alive:true,flash:0}:null;goal={x:levelData.length-65,y:ground-70};document.getElementById('stage').textContent=levelData.name+' ('+stage+'/9)';document.getElementById('message').textContent=levelData.switches?'Find the switches and open the stone gates!':boss?'Reach the boss arena!':'Explore the route and reach the goal!';document.getElementById('lives').textContent='Lives: '+lives;}
+function loadStage(){levelData=window.SONIC_LEVELS[stage];player={x:35,y:ground-36,vx:0,vy:0,w:28,h:36,on:false,grinding:false};window.player=player;camera=0;won=false;activeCheckpoint=35;platforms=levelData.platforms.map(([x,y,w])=>({x,y,w,h:14}));rails=(levelData.rails||[[Math.round(levelData.length*.23),248,190],[Math.round(levelData.length*.53),222,220],[Math.round(levelData.length*.78),258,180]]).map(([x,y,w])=>({x,y,w}));rings=levelData.rings.map(([x,y])=>({x,y,taken:false}));springs=levelData.springs.map(([x,y])=>({x,y,w:30,h:20}));walls=(levelData.walls||[]).map(([x,y,w,h])=>({x,y,w,h,alive:true}));hazards=(levelData.hazards||[]).map(([x,y,w,h])=>({x,y,w,h}));enemies=levelData.enemies.map(([x,y])=>({x,y,w:28,h:28,alive:true,dir:1,home:x}));checkpoints=(levelData.checkpoints||[]).map(([x,y])=>({x,y,active:false}));switches=(levelData.switches||[]).map(v=>({...v,active:false}));gates=(levelData.gates||[]).map(([x,y,w,h])=>({x,y,w,h,open:false}));boss=levelData.boss?{...levelData.boss,hp:levelData.boss.hp||3,alive:true,flash:0}:null;goal={x:levelData.length-65,y:ground-70};document.getElementById('stage').textContent=levelData.name+' ('+stage+'/9)';document.getElementById('message').textContent=levelData.switches?'Find the switches and open the stone gates!':boss?'Reach the boss arena!':'Explore the route and reach the goal!';document.getElementById('lives').textContent='Lives: '+lives;}
 function respawn(){player.x=activeCheckpoint;player.y=ground-player.h;player.vx=0;player.vy=-4;camera=Math.max(0,player.x-240);}
 function restart(){loadStage()}
 function nextStage(){if(stage<9){stage++;loadStage()}else{stage=1;loadStage()}}
@@ -82,8 +82,8 @@ function update(){
   if(keys.d||keys.arrowright)p.vx+=.55;
   if(!(keys.a||keys.arrowleft||keys.d||keys.arrowright)){p.vx*=.72;if(Math.abs(p.vx)<.08)p.vx=0;}
   p.vx=Math.max(-6,Math.min(6,p.vx));
-  if((keys.w||keys.arrowup||keys[' '])&&p.on){p.vy=-11.5;p.on=false}
-  p.vy+=.52;p.x+=p.vx;p.y+=p.vy;p.on=false;
+  if((keys.w||keys.arrowup||keys[' '])&&p.on){p.vy=-11.5;p.on=false;p.grinding=false}
+  if(p.grinding){p.vx=Math.max(5.4,Math.abs(p.vx));p.vy=0;p.x+=p.vx;p.y=p.railY-p.h-5;p.on=true;if(p.x>p.railEnd){p.grinding=false;p.on=false;p.vy=-1;}}else{p.vy+=.52;p.x+=p.vx;p.y+=p.vy;p.on=false;}
   if(p.x<0){p.x=0;p.vx=0}
   if(p.y+p.h>=ground){p.y=ground-p.h;p.vy=0;p.on=true}
   for(const b of platforms){
@@ -91,6 +91,7 @@ function update(){
     p.y=b.y-p.h;p.vy=0;p.on=true;
    }
   }
+  if(!p.grinding&&p.vy>=0){for(const rail of rails){const overlaps=p.x+p.w>rail.x&&p.x<rail.x+rail.w;const crossing=p.y+p.h>=rail.y-7&&p.y+p.h-p.vy<=rail.y+13;if(overlaps&&crossing&&p.vx>.8){p.grinding=true;p.railY=rail.y;p.railEnd=rail.x+rail.w;p.y=rail.y-p.h-5;p.vy=0;p.on=true;p.vx=Math.max(5.4,p.vx);document.getElementById('message').textContent='Grinding! Jump to launch off the rail!';break;}}}
   for(const r of rings)if(!r.taken&&Math.hypot(p.x+14-r.x,p.y+18-r.y)<25)r.taken=true;for(const cp of checkpoints){if(!cp.active&&p.x+p.w>cp.x&&p.x<cp.x+24){cp.active=true;activeCheckpoint=cp.x;document.getElementById('message').textContent='Checkpoint saved!';}}for(const sw of switches){if(!sw.active&&p.x+p.w>sw.x&&p.x<sw.x+sw.w&&p.y+p.h>sw.y&&p.y<sw.y+sw.h){sw.active=true;const gate=gates[switches.indexOf(sw)];if(gate)gate.open=true;document.getElementById('message').textContent='Ancient gate opened!';}}for(const gate of gates){if(gate.open)continue;if(p.x+p.w>gate.x&&p.x<gate.x+gate.w&&p.y+p.h>gate.y&&p.y<gate.y+gate.h){if(p.vx>0)p.x=gate.x-p.w;else if(p.vx<0)p.x=gate.x+gate.w;p.vx=0;}}for(const wall of walls){if(!wall.alive)continue;if(p.x+p.w>wall.x&&p.x<wall.x+wall.w&&p.y+p.h>wall.y&&p.y<wall.y+wall.h){if(Math.abs(p.vx)>2.4||!p.on){wall.alive=false;p.vx*=.82;}else{if(p.vx>0)p.x=wall.x-p.w;else if(p.vx<0)p.x=wall.x+wall.w;p.vx=0;}}}for(const hz of hazards){if(p.x+p.w>hz.x&&p.x<hz.x+hz.w&&p.y+p.h>hz.y&&p.y<hz.y+hz.h){lives--;document.getElementById('lives').textContent='Lives: '+lives;if(lives<=0){lives=3;activeCheckpoint=35;}respawn();return;}}for(const s of springs){if(p.vy>=0&&p.x+p.w>s.x&&p.x<s.x+s.w&&p.y+p.h>=s.y&&p.y+p.h<=s.y+25){p.y=s.y-p.h;p.vy=-16;p.on=false;}}for(const e of enemies){if(!e.alive)continue;e.x+=e.dir*.7;if(Math.abs(e.x-e.home)>42)e.dir*=-1;if(p.x+p.w>e.x&&p.x<e.x+e.w&&p.y+p.h>e.y&&p.y<e.y+e.h){if(p.vy>1&&p.y+p.h-p.vy<=e.y+8){e.alive=false;p.vy=-7;}else{lives--;document.getElementById('lives').textContent='Lives: '+lives;if(lives<=0){lives=3;activeCheckpoint=35;document.getElementById('message').textContent='Out of lives — restarting';}respawn();}}}
   if(p.y>H+80){lives--;if(lives<=0){lives=3;activeCheckpoint=35;document.getElementById('message').textContent='Out of lives — restarting';}document.getElementById('lives').textContent='Lives: '+lives;respawn();return}
   if(boss&&boss.alive){boss.flash=Math.max(0,boss.flash-.08);const bx=boss.x,by=boss.y;if(p.x+p.w>bx&&p.x<bx+boss.w&&p.y+p.h>by&&p.y<by+boss.h){if(p.vy>0&&p.y+p.h-p.vy<=by+15){boss.hp--;boss.flash=.25;p.vy=-9;if(boss.hp<=0){boss.alive=false;document.getElementById('message').textContent='Boss defeated! Reach the goal!';}}else{lives--;document.getElementById('lives').textContent='Lives: '+lives;if(lives<=0){lives=3;activeCheckpoint=35;}respawn();}}}if(p.x>=goal.x&&(!boss||!boss.alive)){won=true;document.getElementById('message').textContent=stage===9?'You beat all 9 stages!':'Stage complete!'}
@@ -122,6 +123,14 @@ function draw(){
   if(chemical){ctx.fillStyle='rgba(115,210,220,.22)';ctx.fillRect(x,ground+18,30,5);ctx.fillRect(x+8,ground+32,5,18);ctx.fillStyle='#153b58';ctx.fillRect(x+30,ground+15,4,40);}
   else if(valley){ctx.fillStyle='rgba(70,45,25,.24)';ctx.fillRect(x+8,ground+18,25,4);ctx.fillRect(x+20,ground+35,18,4);ctx.fillStyle='#d9bd8b';ctx.fillRect(x+3,ground+50,7,3);}
   else{ctx.fillStyle='rgba(68,130,45,.22)';ctx.beginPath();ctx.moveTo(x,ground+12);ctx.lineTo(x+28,ground+12);ctx.lineTo(x+40,ground+54);ctx.lineTo(x+12,ground+54);ctx.fill();}
+ }
+ for(const rail of rails){
+  // Metal support posts and the classic bright yellow grind rail.
+  ctx.fillStyle='#66798a';ctx.fillRect(rail.x+12,rail.y+5,7,ground-rail.y-5);ctx.fillRect(rail.x+rail.w-19,rail.y+5,7,ground-rail.y-5);
+  ctx.fillStyle='#aebdca';ctx.fillRect(rail.x+8,rail.y+3,15,5);ctx.fillRect(rail.x+rail.w-23,rail.y+3,15,5);
+  ctx.strokeStyle='#9b5b08';ctx.lineWidth=11;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(rail.x,rail.y);ctx.lineTo(rail.x+rail.w,rail.y);ctx.stroke();
+  ctx.strokeStyle='#ffe52e';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(rail.x,rail.y-2);ctx.lineTo(rail.x+rail.w,rail.y-2);ctx.stroke();
+  ctx.strokeStyle='#fff7a6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(rail.x+4,rail.y-4);ctx.lineTo(rail.x+rail.w-4,rail.y-4);ctx.stroke();
  }
  for(const b of platforms){
   if(chemical){ctx.fillStyle='#102f4a';ctx.fillRect(b.x+5,b.y+9,b.w,b.h+5);ctx.fillStyle='#276d87';ctx.fillRect(b.x,b.y+4,b.w,b.h);ctx.fillStyle='#67d4d0';ctx.fillRect(b.x,b.y,b.w,7);ctx.fillStyle='#b8f7ef';for(let px=b.x+10;px<b.x+b.w-8;px+=28)ctx.fillRect(px,b.y+9,12,3);}
