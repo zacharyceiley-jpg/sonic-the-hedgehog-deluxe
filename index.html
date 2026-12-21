@@ -61,6 +61,7 @@ const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
 const W=800,H=420,ground=350;
 let started=false,stage=1,player,rings,platforms,goal,camera=0,won=false,lives=3,springs=[],enemies=[],walls=[],hazards=[],levelData=null,checkpoints=[],activeCheckpoint=35,switches=[],gates=[],boss=null;window.player=null;
 const keys={};
+document.getElementById('playGame').addEventListener('click',()=>{started=true;document.getElementById('titleScreen').style.display='none';keys.a=keys.d=keys.arrowleft=keys.arrowright=keys.w=keys.arrowup=keys[' ']=false;});
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowleft','arrowright'].includes(k))e.preventDefault();if(k==='r')restart()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 document.querySelectorAll('[data-key]').forEach(btn=>{
@@ -75,7 +76,7 @@ function respawn(){player.x=activeCheckpoint;player.y=ground-player.h;player.vx=
 function restart(){loadStage()}
 function nextStage(){if(stage<9){stage++;loadStage()}else{stage=1;loadStage()}}
 function update(){
- if(!won){
+ if(started&&!won){
   let p=player;
   if(keys.a||keys.arrowleft)p.vx-=.55;
   if(keys.d||keys.arrowright)p.vx+=.55;
